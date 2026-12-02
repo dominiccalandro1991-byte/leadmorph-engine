@@ -65,13 +65,13 @@ export function SignInGate({
 
 export function SignInButtons() {
   return (
-    <div className="flex w-full max-w-sm flex-col gap-2">
+    <div className="flex w-full flex-col gap-2">
       {GROK_PROVIDERS.map((p) => (
         <button
           key={p.providerId}
           type="button"
           onClick={() => signIn(p.providerId, { callbackURL: "/" })}
-          className="w-full cursor-pointer rounded-md border border-neutral-300 px-4 py-2 hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-900"
+          className="min-h-11 w-full cursor-pointer rounded-md border border-border bg-bg px-4 text-sm font-medium text-fg transition-colors hover:bg-surface-2"
         >
           Continue with {p.label}
         </button>
@@ -105,14 +105,14 @@ export function UserButton() {
         <img
           src={user.profileImageUrl}
           alt=""
-          className="h-8 w-8 rounded-full object-cover"
+          className="size-8 rounded-full object-cover"
         />
       ) : (
-        <span className="grid h-8 w-8 place-items-center rounded-full bg-black/10 text-sm font-medium dark:bg-white/20">
+        <span className="grid size-8 place-items-center rounded-full border border-border bg-surface-2 text-xs font-medium text-accent">
           {label.charAt(0).toUpperCase()}
         </span>
       )}
-      <span className="text-sm font-medium">{label}</span>
+      <span className="hidden max-w-32 truncate text-sm font-medium md:inline">{label}</span>
       {authEnabled && !gateSession && (
         <button
           type="button"
@@ -122,7 +122,7 @@ export function UserButton() {
             // Success navigates away; on failure re-enable so it can be retried.
             void signOut().catch(() => setSigningOut(false));
           }}
-          className="cursor-pointer text-sm underline-offset-4 opacity-70 hover:underline disabled:cursor-wait disabled:no-underline"
+          className="inline-flex min-h-11 cursor-pointer items-center rounded-md border border-border px-3 text-xs font-medium text-muted transition-colors hover:bg-surface-2 hover:text-fg disabled:cursor-wait"
         >
           {signingOut ? "Signing out…" : "Sign out"}
         </button>

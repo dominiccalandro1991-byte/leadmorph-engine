@@ -24,12 +24,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, isPending } = useCurrentUserState();
   const mounted = useIsMounted();
 
-  useEffect(() => {
-    hydrate();
-  }, [hydrate]);
+  const isAuthenticated = authEnabled
+    ? mounted && !isPending && Boolean(user && !user.isDevFallback)
+    : true;
 
-  const showSignedIn = (mounted || !authEnabled) && Boolean(user && !user.isDevFallback);
-  const showSignInCta = mounted && !isPending && authEnabled && !user;
+  useEffect(() => {
+    if (isAuthenticated) {
+      hydrate();
+    }
+  }, [isAuthenticated, hydrate]);
 
   return (
     <div className="min-h-dvh overflow-x-clip bg-bg text-fg">
@@ -45,79 +48,78 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          <nav className="ml-2 hidden items-center gap-1 md:flex" aria-label="Primary">
-            {NAV.map((item) => (
-              <Button
-                key={item.id}
-                variant={view === item.id ? "outline" : "ghost"}
-                className="min-h-11 px-3.5"
-                onClick={() => setView(item.id)}
-                aria-current={view === item.id ? "page" : undefined}
-              >
-                <item.icon />
-                {item.label}
-              </Button>
-            ))}
-          </nav>
+          {isAuthenticated && (
+            <>
+              <nav className="ml-2 hidden items-center gap-1 md:flex" aria-label="Primary">
+                {NAV.map((item) => (
+                  <Button
+                    key={item.id}
+                    variant={view === item.id ? "outline" : "ghost"}
+                    className="min-h-11 px-3.5"
+                    onClick={() => setView(item.id)}
+                    aria-current={view === item.id ? "page" : undefined}
+                  >
+                    <item.icon />
+                    {item.label}
+                  </Button>
+                ))}
+              </nav>
 
-          <div className="ml-auto flex items-center gap-2 sm:gap-3">
-            <button
-              type="button"
-              onClick={() => setView("ledger")}
-              className="min-h-11 rounded-lg text-left transition-opacity hover:opacity-90"
-              aria-label="Open credits and billing ledger"
-            >
-              <CreditMeter compact />
-            </button>
+              <div className="ml-auto flex items-center gap-2 sm:gap-3">
+                <button
+                  type="button"
+                  onClick={() => setView("ledger")}
+                  className="min-h-11 rounded-lg text-left transition-opacity hover:opacity-90"
+                  aria-label="Open credits and billing ledger"
+                >
+                  <CreditMeter compact />
+                </button>
 
-            {showSignedIn ? (
-              <div className="hidden sm:block">
-                <UserButton />
+                {user && !user.isDevFallback ? (
+                  <div className="hidden sm:block">
+                    <UserButton />
+                  </div>
+                ) : (
+                  <Link
+                    to="/login"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-border px-3 text-xs text-muted hover:text-fg"
+                    title="Account & Better Auth"
+                  >
+                    <LogIn className="size-3.5" />
+                    <span className="hidden sm:inline">Account</span>
+                  </Link>
+                )}
               </div>
-            ) : showSignInCta ? (
-              <Button asChild variant="outline" className="min-h-11 px-3">
-                <Link to="/login">
-                  <LogIn className="size-4" />
-                  <span className="hidden sm:inline">Sign in</span>
-                </Link>
-              </Button>
-            ) : (
-              <Link
-                to="/login"
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-border px-3 text-xs text-muted hover:text-fg"
-                title="Account & Better Auth"
-              >
-                <LogIn className="size-3.5" />
-                <span className="hidden sm:inline">Account</span>
-              </Link>
-            )}
-          </div>
+            </>
+          )}
         </div>
 
-        <nav
-          className="flex items-center gap-1 overflow-x-auto px-4 pb-3 md:hidden"
-          aria-label="Primary mobile"
-        >
-          {NAV.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setView(item.id)}
-              className={cn(
-                "inline-flex min-h-11 min-w-22 items-center justify-center gap-1.5 rounded-md px-3 text-sm",
-                view === item.id ? "bg-surface-2 text-fg" : "text-muted",
-              )}
-            >
-              <item.icon className="size-4" />
-              {item.label}
-            </button>
-          ))}
-          {showSignedIn && (
-            <div className="ml-auto shrink-0 pl-2">
-              <UserButton />
-            </div>
-          )}
-        </nav>
+        {isAuthenticated && (
+          <nav
+            className="flex items-center gap-1 overflow-x-auto px-4 pb-3 md:hidden"
+            aria-label="Primary mobile"
+          >
+            {NAV.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setView(item.id)}
+                className={cn(
+                  "inline-flex min-h-11 min-w-22 items-center justify-center gap-1.5 rounded-md px-3 text-sm",
+                  view === item.id ? "bg-surface-2 text-fg" : "text-muted",
+                )}
+              >
+                <item.icon className="size-4" />
+                {item.label}
+              </button>
+            ))}
+            {user && !user.isDevFallback && (
+              <div className="ml-auto shrink-0 pl-2">
+                <UserButton />
+              </div>
+            )}
+          </nav>
+        )}
       </header>
       <main className="mx-auto max-w-7xl px-4 pt-6 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-8">
         {children}

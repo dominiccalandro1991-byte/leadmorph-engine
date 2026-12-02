@@ -1,8 +1,8 @@
 import { useEffect } from "react";
-import { Link, createFileRoute } from "@tanstack/react-router";
-import { Lock } from "lucide-react";
+import { createFileRoute } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
+import { AuthCard } from "@/components/auth-card";
 import { CopyStudio } from "@/components/copy-studio";
 import { DedupSummaryCard } from "@/components/dedup-summary-card";
 import { IngestPanel } from "@/components/ingest-panel";
@@ -10,7 +10,6 @@ import { LeadTable } from "@/components/lead-table";
 import { LedgerPanel } from "@/components/ledger-panel";
 import { MorphDock } from "@/components/morph-dock";
 import { SenderPanel } from "@/components/sender-panel";
-import { Button } from "@/components/ui/button";
 import { authEnabled } from "@/lib/auth/client";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { useMorphStore } from "@/lib/store";
@@ -50,7 +49,11 @@ function Home() {
   if (authEnabled && (!mounted || isPending)) {
     return (
       <AppShell>
-        <div className="py-16 text-center text-sm text-muted">Verifying session…</div>
+        <div className="mx-auto flex w-full max-w-md items-center justify-center py-16">
+          <div className="w-full rounded-xl border border-border bg-surface p-8 text-center text-sm text-muted">
+            Checking session…
+          </div>
+        </div>
       </AppShell>
     );
   }
@@ -58,19 +61,7 @@ function Home() {
   if (authEnabled && !user) {
     return (
       <AppShell>
-        <div className="mx-auto max-w-lg rounded-xl border border-border bg-surface p-6 text-center sm:p-8">
-          <div className="mx-auto grid size-12 place-items-center rounded-full border border-accent/40 bg-bg text-accent">
-            <Lock className="size-5" />
-          </div>
-          <h1 className="mt-4 font-display text-3xl">Sign in to LeadMorph</h1>
-          <p className="mt-2 text-sm text-muted">
-            Authentication is enabled. Sign in to load your Postgres lead pipeline, local
-            dedup savings, and non-shrinking credit balance.
-          </p>
-          <Button asChild className="mt-6 min-h-11 px-6">
-            <Link to="/login">Sign in or create account</Link>
-          </Button>
-        </div>
+        <AuthCard onAuthenticated={() => syncFromServer()} />
       </AppShell>
     );
   }

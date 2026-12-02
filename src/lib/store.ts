@@ -209,7 +209,6 @@ export const useMorphStore = create<MorphState>((set, get) => ({
     } catch {
       set({ hydrated: true });
     }
-    void get().syncFromServer();
   },
 
   syncFromServer: async () => {

@@ -111,7 +111,7 @@ export function LeadTable() {
                       </span>
                     )}
                     {atom.phone && (
-                      <span className="inline-flex items-center gap-1">
+                      <span className="inline-flex items-center gap-1" suppressHydrationWarning>
                         <Phone className="size-3 shrink-0" />
                         {atom.phone}
                       </span>
