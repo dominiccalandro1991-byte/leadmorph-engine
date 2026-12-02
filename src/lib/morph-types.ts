@@ -19,9 +19,13 @@ export type MorphLeadInput = {
   email: string;
   phone: string;
   linkedin: string;
+  domain: string;
   industry: string;
   location: string;
   notes: string;
+  xUrl: string;
+  votes: number;
+  topic: string;
   persona: string;
   morphScore: number;
   painSeed: string;
@@ -29,9 +33,11 @@ export type MorphLeadInput = {
 };
 
 export type MorphRequest = {
+  batchId?: string;
   sender: SenderProfile;
   channels: Channel[];
   leads: MorphLeadInput[];
+  minMorphScore?: number;
 };
 
 export type EmailCopy = { subject: string; body: string; ps: string };
@@ -60,6 +66,13 @@ export type MorphLeadResult = {
   channels: MorphCopy;
 };
 
-export type MorphOk = { ok: true; leads: MorphLeadResult[] };
+export type MorphOk = {
+  ok: true;
+  leads: MorphLeadResult[];
+  chargedCredits: number;
+  remainingCredits: number;
+  skippedServerSide: number;
+  creditsSavedServerSide: number;
+};
 export type MorphErr = { ok: false; error: string };
 export type MorphResponse = MorphOk | MorphErr;

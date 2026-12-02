@@ -35,7 +35,7 @@ RULES
 - Never invent facts, metrics, or mutual connections.
 - Use only the lead fields provided. If a field is empty, do not fake it.
 - No emojis. No hype adjectives (game-changing, revolutionary, unlock).
-- Specific > clever. Mention title, company, or note when present.
+- Specific > clever. Mention title, company, launch topic/votes, or note when present.
 - One clear ask. No calendar links unless the sender value mentions one.
 - Do not mention LeadMorph, Helix Lattice, or that this is generated.
 
@@ -83,10 +83,13 @@ function renderLead(lead: MorphLeadInput, n: number): string {
 - Name: ${lead.fullName}
 - Title: ${lead.title || "—"}
 - Company: ${lead.company || "—"}
+- Domain: ${lead.domain || "—"}
 - Email: ${lead.email || "—"}
 - Phone: ${lead.phone || "—"}
 - LinkedIn: ${lead.linkedin || "—"}
-- Industry: ${lead.industry || "—"}
+- X: ${lead.xUrl || "—"}
+- Industry / Topic: ${lead.topic || lead.industry || "—"}
+- Launch Votes: ${lead.votes > 0 ? lead.votes : "—"}
 - Location: ${lead.location || "—"}
 - Notes: ${lead.notes || "—"}
 - Lattice persona: ${lead.persona}

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Check, Copy } from "lucide-react";
+import { Check, Copy, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,18 @@ const CHANNEL_LABEL: Record<Channel, string> = {
   sms: "SMS",
 };
 
+function safeHttpUrl(url: string): string | null {
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const parsed = new URL(candidate);
+    return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 export function CopyStudio() {
   const leads = useMorphStore((s) => s.leads);
   const studioId = useMorphStore((s) => s.studioId);
@@ -31,7 +43,7 @@ export function CopyStudio() {
       <div className="rounded-xl border border-dashed border-border px-5 py-16 text-center">
         <p className="font-display text-2xl">Studio is empty</p>
         <p className="mt-2 text-sm text-muted">Ingest a roster, then morph a batch.</p>
-        <Button className="mt-4" variant="outline" onClick={() => setView("pipeline")}>
+        <Button className="mt-4 min-h-11" variant="outline" onClick={() => setView("pipeline")}>
           Back to pipeline
         </Button>
       </div>
@@ -40,7 +52,26 @@ export function CopyStudio() {
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,280px)_minmax(0,1fr)]">
-      <Card className="h-fit">
+      <div className="lg:hidden">
+        <label htmlFor="studio-lead-select" className="mb-1.5 block text-xs text-muted uppercase">
+          Active lead ({leads.length})
+        </label>
+        <select
+          id="studio-lead-select"
+          value={lead.atom.id}
+          onChange={(e) => setStudioId(e.target.value)}
+          className="h-11 w-full rounded-md border border-border bg-surface px-3 text-sm text-fg focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+        >
+          {leads.map((row) => (
+            <option key={row.atom.id} value={row.atom.id}>
+              {row.atom.fullName} — {row.signals.morphScore}
+              {row.status === "morphed" ? " (Morphed)" : ""}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <Card className="hidden h-fit lg:block">
         <CardHeader>
           <p className="text-[11px] tracking-widest text-muted uppercase">Roster</p>
           <CardTitle className="text-lg">Leads</CardTitle>
@@ -52,12 +83,12 @@ export function CopyStudio() {
               type="button"
               onClick={() => setStudioId(row.atom.id)}
               className={cn(
-                "flex min-h-11 items-center justify-between rounded-md px-3 py-2 text-left text-sm",
+                "flex min-h-11 items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-sm",
                 row.atom.id === lead.atom.id ? "bg-surface-2 text-fg" : "text-muted hover:text-fg",
               )}
             >
               <span className="truncate">{row.atom.fullName}</span>
-              <span className="font-mono text-xs tabular-nums text-accent">
+              <span className="shrink-0 font-mono text-xs tabular-nums text-accent">
                 {row.signals.morphScore}
               </span>
             </button>
@@ -77,43 +108,68 @@ function LeadDetail({ leadId }: { leadId: string }) {
   const { atom, signals, enrichment, copy } = lead;
   const available = CHANNELS.filter((ch) => Boolean(copy?.[ch]) || channels.includes(ch));
   const defaultCh = available[0] ?? "email";
+  const safeX = safeHttpUrl(atom.xUrl);
+  const safeDomain = safeHttpUrl(atom.domain);
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4">
       <Card>
         <CardHeader className="gap-3">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
+            <div className="min-w-0">
               <p className="text-[11px] tracking-widest text-muted uppercase">Subject</p>
-              <CardTitle className="mt-1 text-3xl">{atom.fullName}</CardTitle>
+              <CardTitle className="mt-1 text-2xl sm:text-3xl">{atom.fullName}</CardTitle>
               <p className="mt-1 text-sm text-muted">
                 {atom.title}
                 {atom.company ? ` · ${atom.company}` : ""}
+                {atom.domain ? ` · ${atom.domain}` : ""}
                 {atom.location ? ` · ${atom.location}` : ""}
               </p>
             </div>
-            <div className="text-right">
+            <div className="text-left sm:text-right">
               <p className="font-mono text-3xl tabular-nums text-accent">{signals.morphScore}</p>
               <p className="text-[11px] tracking-wide text-muted uppercase">MorphScore</p>
             </div>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Badge variant="outline">{signals.persona}</Badge>
             <Badge variant="outline" className="capitalize">
               {signals.companyTier}
             </Badge>
+            {atom.topic && <Badge variant="outline">{atom.topic}</Badge>}
+            {atom.votes > 0 && <Badge variant="outline">{atom.votes} votes</Badge>}
             {lead.status === "morphed" && <Badge variant="accent">Morphed</Badge>}
+            {safeDomain && (
+              <a
+                href={safeDomain}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 items-center gap-1 rounded-md border border-border px-3 text-xs text-muted hover:text-fg"
+              >
+                Site <ExternalLink className="size-3" />
+              </a>
+            )}
+            {safeX && (
+              <a
+                href={safeX}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 items-center gap-1 rounded-md border border-border px-3 text-xs text-muted hover:text-fg"
+              >
+                X profile <ExternalLink className="size-3" />
+              </a>
+            )}
           </div>
         </CardHeader>
         <CardContent className="grid gap-6 sm:grid-cols-2">
-          <div>
+          <div className="min-w-0">
             <p className="text-[11px] tracking-widest text-muted uppercase">Lattice</p>
             <div className="mt-3">
               <SignalLegend signals={signals} />
             </div>
             <p className="mt-4 text-sm text-muted">{signals.inferredPain}</p>
           </div>
-          <div>
+          <div className="min-w-0">
             <p className="text-[11px] tracking-widest text-muted uppercase">Enrichment</p>
             {enrichment ? (
               <dl className="mt-3 space-y-3 text-sm">
@@ -141,7 +197,7 @@ function LeadDetail({ leadId }: { leadId: string }) {
           <Tabs defaultValue={defaultCh}>
             <TabsList className="w-full justify-start overflow-x-auto">
               {available.map((ch) => (
-                <TabsTrigger key={ch} value={ch}>
+                <TabsTrigger key={ch} value={ch} className="min-h-11 px-4">
                   {CHANNEL_LABEL[ch]}
                 </TabsTrigger>
               ))}
@@ -163,7 +219,7 @@ function Row({ k, v }: { k: string; v: string }) {
   return (
     <div>
       <dt className="text-xs text-muted">{k}</dt>
-      <dd className="mt-0.5">{v || "—"}</dd>
+      <dd className="mt-0.5 break-words">{v || "—"}</dd>
     </div>
   );
 }
@@ -222,20 +278,27 @@ function CopyBlock({
   multiline?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
+
+  async function handleCopy() {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      toast.success("Copied to clipboard");
+      window.setTimeout(() => setCopied(false), 1200);
+    } catch {
+      toast.error("Clipboard blocked by browser — select text manually to copy.");
+    }
+  }
+
   return (
     <div>
-      <div className="mb-1.5 flex items-center justify-between">
+      <div className="mb-1.5 flex items-center justify-between gap-2">
         <p className="text-xs text-muted">{label}</p>
         <Button
           type="button"
-          size="sm"
           variant="ghost"
-          onClick={async () => {
-            await navigator.clipboard.writeText(text);
-            setCopied(true);
-            toast.success("Copied");
-            window.setTimeout(() => setCopied(false), 1200);
-          }}
+          className="min-h-11 px-3 text-sm"
+          onClick={() => void handleCopy()}
         >
           {copied ? <Check /> : <Copy />}
           {copied ? "Copied" : "Copy"}
@@ -243,7 +306,7 @@ function CopyBlock({
       </div>
       <pre
         className={cn(
-          "rounded-md border border-border bg-bg p-3 font-sans text-sm whitespace-pre-wrap text-fg",
+          "rounded-md border border-border bg-bg p-3 font-sans text-sm break-words whitespace-pre-wrap text-fg",
           !multiline && "font-medium",
         )}
       >
@@ -260,6 +323,7 @@ function ExportBar() {
     const rows = leads.map((l) => ({
       name: l.atom.fullName,
       company: l.atom.company,
+      domain: l.atom.domain,
       title: l.atom.title,
       score: String(l.signals.morphScore),
       persona: l.enrichment?.persona ?? l.signals.persona,
@@ -273,6 +337,7 @@ function ExportBar() {
       [
         "name",
         "company",
+        "domain",
         "title",
         "score",
         "persona",
@@ -293,7 +358,7 @@ function ExportBar() {
       <Button
         type="button"
         variant="outline"
-        size="sm"
+        className="min-h-11"
         onClick={() => {
           const blob = new Blob([csv], { type: "text/csv" });
           const url = URL.createObjectURL(blob);
@@ -309,10 +374,14 @@ function ExportBar() {
       <Button
         type="button"
         variant="ghost"
-        size="sm"
+        className="min-h-11"
         onClick={async () => {
-          await navigator.clipboard.writeText(csv);
-          toast.success("CSV copied");
+          try {
+            await navigator.clipboard.writeText(csv);
+            toast.success("CSV copied");
+          } catch {
+            toast.error("Clipboard blocked — use Export CSV instead.");
+          }
         }}
       >
         Copy CSV

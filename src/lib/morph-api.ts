@@ -1,36 +1,117 @@
 import { createServerFn } from "@tanstack/react-start";
-import { CREDIT } from "./helix-lattice";
-import type { MorphRequest, MorphResponse, MorphLeadResult, MorphCopy } from "./morph-types";
+import { z } from "zod";
+import { authMiddleware } from "./auth/middleware";
+import { buildCanonicalKey } from "./dedup-gate";
+import { CREDIT, creditCost, type Channel } from "./helix-lattice";
+import type { MorphCopy, MorphLeadInput, MorphLeadResult, MorphResponse } from "./morph-types";
 import { compileMorphPrompt } from "./prompt-compiler";
 
+const morphLeadInputSchema = z.object({
+  id: z.string().min(1),
+  fullName: z.string().min(1),
+  title: z.string(),
+  company: z.string(),
+  email: z.string(),
+  phone: z.string(),
+  linkedin: z.string(),
+  domain: z.string().default(""),
+  industry: z.string(),
+  location: z.string(),
+  notes: z.string(),
+  xUrl: z.string().default(""),
+  votes: z.number().default(0),
+  topic: z.string().default(""),
+  persona: z.string(),
+  morphScore: z.number().min(0).max(100),
+  painSeed: z.string(),
+  hookSeed: z.string(),
+});
+
+const morphRequestSchema = z.object({
+  batchId: z.string().optional(),
+  minMorphScore: z.number().min(0).max(100).optional(),
+  sender: z.object({
+    name: z.string().min(1),
+    title: z.string(),
+    company: z.string(),
+    product: z.string().min(1),
+    valueProp: z.string().min(1),
+    tone: z.enum(["direct", "consultative", "bold"]),
+  }),
+  channels: z
+    .array(z.enum(["email", "linkedin", "call", "sms"]))
+    .min(1)
+    .max(CREDIT.maxChannels),
+  leads: z.array(morphLeadInputSchema).min(1).max(CREDIT.maxLeads),
+});
+
 export const getAiStatus = createServerFn({ method: "GET" }).handler(async () => {
-  return { available: Boolean(process.env.XAI_API_KEY) };
+  return { available: Boolean(process.env.XAI_API_KEY?.trim()) };
 });
 
 export const morphLeads = createServerFn({ method: "POST" })
-  .validator((input: MorphRequest) => {
-    if (!input || typeof input !== "object") throw new Error("Invalid request");
-    if (!Array.isArray(input.leads) || input.leads.length < 1 || input.leads.length > CREDIT.maxLeads) {
-      throw new Error(`Select 1–${CREDIT.maxLeads} leads`);
+  .middleware([authMiddleware])
+  .validator((input: unknown) => morphRequestSchema.parse(input))
+  .handler(async ({ data, context }): Promise<MorphResponse> => {
+    const apiKey = process.env.XAI_API_KEY?.trim();
+    if (!apiKey) {
+      return {
+        ok: false,
+        error: "XAI_API_KEY is not configured on the server — set it in Secrets to generate live Grok copy.",
+      };
     }
-    if (
-      !Array.isArray(input.channels) ||
-      input.channels.length < 1 ||
-      input.channels.length > CREDIT.maxChannels
-    ) {
-      throw new Error(`Select 1–${CREDIT.maxChannels} channels`);
-    }
-    return input;
-  })
-  .handler(async ({ data }): Promise<MorphResponse> => {
-    const apiKey = process.env.XAI_API_KEY;
-    if (!apiKey) return { ok: false, error: "AI is not available in this environment" };
 
-    const prompt = compileMorphPrompt(data);
+    // Server-side local deduplication & fit gate so duplicates never burn XAI credits.
+    const minScore = data.minMorphScore ?? 0;
+    const seenKeys = new Set<string>();
+    const eligibleLeads: MorphLeadInput[] = [];
+    for (const lead of data.leads) {
+      const key = buildCanonicalKey({
+        email: lead.email,
+        fullName: lead.fullName,
+        domain: lead.domain,
+        company: lead.company,
+        linkedin: lead.linkedin,
+        xUrl: lead.xUrl,
+      });
+      if (seenKeys.has(key) || lead.morphScore < minScore) {
+        continue;
+      }
+      seenKeys.add(key);
+      eligibleLeads.push(lead);
+    }
+
+    const skippedServerSide = data.leads.length - eligibleLeads.length;
+    const creditsSavedServerSide = creditCost(skippedServerSide, data.channels.length);
+
+    if (eligibleLeads.length === 0) {
+      return {
+        ok: false,
+        error: "All selected leads were filtered locally as duplicates or below the fit gate. 0 XAI credits charged.",
+      };
+    }
+
+    const cost = creditCost(eligibleLeads.length, data.channels.length);
+    const {
+      reserveCreditsAtomically,
+      refundReservedCredits,
+      finalizeMorphBatch,
+    } = await import("./workspace.server");
+
+    const reservation = await reserveCreditsAtomically(context.userId, cost);
+    if (!reservation.ok) {
+      return { ok: false, error: reservation.error };
+    }
+
+    const prompt = compileMorphPrompt({
+      sender: data.sender,
+      channels: data.channels as Channel[],
+      leads: eligibleLeads,
+    });
     const body = {
       model: "grok-4.5",
       temperature: 0.5,
-      max_tokens: 1600,
+      max_tokens: 1800,
       response_format: { type: "json_object" as const },
       messages: [
         {
@@ -42,17 +123,39 @@ export const morphLeads = createServerFn({ method: "POST" })
       ],
     };
 
-    const first = await callXai(apiKey, body);
-    if (first.ok) return first;
-    // One retry on parse/network, then surface the error.
-    const second = await callXai(apiKey, body);
-    return second;
+    let result = await callXai(apiKey, body);
+    if (!result.ok) {
+      result = await callXai(apiKey, body);
+    }
+
+    if (!result.ok) {
+      await refundReservedCredits(context.userId, cost);
+      return result;
+    }
+
+    await finalizeMorphBatch(context.userId, {
+      batchId: data.batchId,
+      cost,
+      remainingCredits: reservation.remainingCredits,
+      channels: data.channels as Channel[],
+      results: result.leads,
+      creditsSavedServerSide,
+    });
+
+    return {
+      ok: true,
+      leads: result.leads,
+      chargedCredits: cost,
+      remainingCredits: reservation.remainingCredits,
+      skippedServerSide,
+      creditsSavedServerSide,
+    };
   });
 
 async function callXai(
   apiKey: string,
   body: Record<string, unknown>,
-): Promise<MorphResponse> {
+): Promise<{ ok: true; leads: MorphLeadResult[] } | { ok: false; error: string }> {
   try {
     const res = await fetch("https://api.x.ai/v1/chat/completions", {
       method: "POST",
@@ -61,6 +164,7 @@ async function callXai(
         Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(25_000),
     });
     if (!res.ok) {
       return { ok: false, error: `xAI API error ${res.status}` };

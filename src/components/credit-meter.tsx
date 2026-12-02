@@ -8,14 +8,14 @@ export function CreditMeter({ compact = false }: { compact?: boolean }) {
   const low = credits < 20;
 
   return (
-    <div
+    <span
       className={cn(
         "flex items-center gap-3 rounded-lg border border-border bg-surface px-3 py-2",
         compact && "min-w-0",
       )}
       aria-label={`${credits} credits remaining`}
     >
-      <div className="relative size-9 shrink-0">
+      <span className="relative block size-9 shrink-0">
         <svg viewBox="0 0 36 36" className="size-9 -rotate-90">
           <circle
             cx="18"
@@ -38,11 +38,11 @@ export function CreditMeter({ compact = false }: { compact?: boolean }) {
             strokeLinecap="round"
           />
         </svg>
-      </div>
-      <div className="min-w-0">
-        <p className="font-mono text-sm tabular-nums leading-none text-fg">{credits}</p>
-        <p className="mt-0.5 text-[11px] tracking-wide text-muted uppercase">credits</p>
-      </div>
-    </div>
+      </span>
+      <span className="block min-w-0">
+        <span className="block font-mono text-sm tabular-nums leading-none text-fg">{credits}</span>
+        <span className="mt-0.5 block text-[11px] tracking-wide text-muted uppercase">credits</span>
+      </span>
+    </span>
   );
 }

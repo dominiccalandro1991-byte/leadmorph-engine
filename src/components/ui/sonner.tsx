@@ -1,6 +1,10 @@
 import { Toaster as Sonner } from "sonner";
+import { useIsMounted } from "@/lib/use-mounted";
 
 function Toaster() {
+  const mounted = useIsMounted();
+  if (!mounted) return null;
+
   return (
     <Sonner
       theme="dark"

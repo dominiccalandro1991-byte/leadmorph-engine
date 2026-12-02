@@ -1,4 +1,4 @@
-import { Mail, Phone, Linkedin } from "lucide-react";
+import { Mail, Phone, Linkedin, Flame, Hash } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SignalHelix } from "@/components/signal-helix";
@@ -17,8 +17,11 @@ export function LeadTable() {
   if (leads.length === 0) {
     return (
       <div className="rounded-xl border border-dashed border-border px-5 py-12 text-center">
-        <p className="font-display text-xl">No leads on the lattice</p>
-        <p className="mt-1 text-sm text-muted">Upload a CSV or load the sample roster.</p>
+        <p className="font-display text-xl">No leads passed the fit gate</p>
+        <p className="mt-1 text-sm text-muted">
+          Lower the MorphScore threshold above, upload a CSV/JSON roster, or try the Product Hunt
+          Preset.
+        </p>
       </div>
     );
   }
@@ -34,10 +37,22 @@ export function LeadTable() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" variant="outline" onClick={() => selectTop(CREDIT.maxLeads)}>
+          <Button
+            type="button"
+            size="default"
+            variant="outline"
+            className="h-11"
+            onClick={() => selectTop(CREDIT.maxLeads)}
+          >
             Select top {CREDIT.maxLeads}
           </Button>
-          <Button type="button" size="sm" variant="ghost" onClick={clearSelection}>
+          <Button
+            type="button"
+            size="default"
+            variant="ghost"
+            className="h-11"
+            onClick={clearSelection}
+          >
             Clear
           </Button>
         </div>
@@ -59,7 +74,7 @@ export function LeadTable() {
                   type="checkbox"
                   checked={lead.selected}
                   onChange={() => toggleSelect(atom.id)}
-                  className="mt-1 size-4 accent-accent"
+                  className="mt-1 size-5 shrink-0 accent-accent"
                 />
                 <span className="min-w-0">
                   <span className="flex flex-wrap items-baseline gap-2">
@@ -68,30 +83,48 @@ export function LeadTable() {
                       {signals.morphScore}
                     </span>
                     {lead.status === "morphed" && <Badge variant="accent">Morphed</Badge>}
+                    {atom.votes > 0 && (
+                      <Badge variant="outline" className="gap-1">
+                        <Flame className="size-3 text-accent" />
+                        {atom.votes} votes
+                      </Badge>
+                    )}
                   </span>
                   <span className="mt-0.5 block truncate text-sm text-muted">
                     {atom.title || "No title"}
                     {atom.company ? ` · ${atom.company}` : ""}
+                    {atom.domain ? ` (${atom.domain})` : ""}
                   </span>
-                  <span className="mt-1 flex flex-wrap items-center gap-2 text-xs text-subtle">
+                  <span className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-subtle">
                     <Badge variant="outline">{signals.persona}</Badge>
                     <span className="capitalize">{signals.companyTier}</span>
+                    {atom.topic && (
+                      <span className="inline-flex items-center gap-1 text-muted">
+                        <Hash className="size-3" />
+                        {atom.topic}
+                      </span>
+                    )}
                     {atom.email && (
-                      <span className="inline-flex items-center gap-1">
-                        <Mail className="size-3" />
+                      <span className="inline-flex items-center gap-1 break-all">
+                        <Mail className="size-3 shrink-0" />
                         {atom.email}
                       </span>
                     )}
                     {atom.phone && (
                       <span className="inline-flex items-center gap-1">
-                        <Phone className="size-3" />
+                        <Phone className="size-3 shrink-0" />
                         {atom.phone}
                       </span>
                     )}
                     {atom.linkedin && (
                       <span className="inline-flex items-center gap-1">
-                        <Linkedin className="size-3" />
+                        <Linkedin className="size-3 shrink-0" />
                         LinkedIn
+                      </span>
+                    )}
+                    {atom.xUrl && (
+                      <span className="inline-flex items-center gap-1">
+                        X
                       </span>
                     )}
                   </span>
@@ -101,8 +134,9 @@ export function LeadTable() {
                 <SignalHelix signals={signals} />
                 <Button
                   type="button"
-                  size="sm"
-                  variant="ghost"
+                  size="default"
+                  variant="outline"
+                  className="h-11 min-w-20"
                   onClick={() => setStudioId(atom.id)}
                 >
                   Open

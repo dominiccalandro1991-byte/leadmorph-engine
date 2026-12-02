@@ -62,7 +62,7 @@ export function SenderPanel() {
                 type="button"
                 onClick={() => setSender({ tone: t.id })}
                 className={cn(
-                  "h-9 rounded-full border px-3 text-sm",
+                  "min-h-11 rounded-full border px-4 text-sm",
                   sender.tone === t.id
                     ? "border-accent bg-accent text-accent-fg"
                     : "border-border text-muted hover:text-fg",
@@ -75,7 +75,7 @@ export function SenderPanel() {
         </div>
         <div>
           <Label className="mb-2 block">Channels</Label>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2">
             {CHANNELS.map((ch) => {
               const on = channels.includes(ch);
               return (
@@ -84,7 +84,7 @@ export function SenderPanel() {
                   type="button"
                   onClick={() => toggleChannel(ch)}
                   className={cn(
-                    "h-9 rounded-full border px-3 text-sm",
+                    "min-h-11 rounded-full border px-4 text-sm",
                     on
                       ? "border-accent bg-accent text-accent-fg"
                       : "border-border text-muted hover:text-fg",
