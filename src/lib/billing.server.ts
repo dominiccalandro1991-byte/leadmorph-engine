@@ -1,7 +1,13 @@
 import { withTransaction } from "./db";
 import { CREDIT_PACKS, type CreditPackId } from "./helix-lattice";
-import { verifyStripeWebhookSignature } from "./stripe-signature";
+import {
+  isCheckoutPaymentPaid,
+  resolveAllowedCheckoutOrigin,
+  verifyStripeWebhookSignature,
+} from "./stripe-signature";
 import { ensureUserWorkspace } from "./workspace.server";
+
+export { isCheckoutPaymentPaid, resolveAllowedCheckoutOrigin };
 
 export async function createCheckoutSessionForUser(params: {
   userId: string;
@@ -22,18 +28,13 @@ export async function createCheckoutSessionForUser(params: {
     return { ok: false, error: "Invalid credit pack selected." };
   }
 
-  let parsedOrigin: URL;
-  try {
-    parsedOrigin = new URL(params.origin);
-    if (parsedOrigin.protocol !== "http:" && parsedOrigin.protocol !== "https:") {
-      return { ok: false, error: "Invalid checkout origin" };
-    }
-  } catch {
-    return { ok: false, error: "Invalid checkout origin" };
+  const allowedOrigin = resolveAllowedCheckoutOrigin(params.origin);
+  if (!allowedOrigin) {
+    return { ok: false, error: "Invalid or disallowed checkout origin" };
   }
 
-  const successUrl = `${parsedOrigin.origin}/?checkout=success&pack=${pack.id}`;
-  const cancelUrl = `${parsedOrigin.origin}/?checkout=cancelled`;
+  const successUrl = `${allowedOrigin}/?checkout=success&pack=${pack.id}`;
+  const cancelUrl = `${allowedOrigin}/?checkout=cancelled`;
 
   const form = new URLSearchParams();
   form.set("mode", "payment");
@@ -129,7 +130,7 @@ export async function processStripeWebhookEvent(params: {
   }
 
   const sessionObj = event.data?.object;
-  if (!sessionObj || (sessionObj.payment_status && sessionObj.payment_status !== "paid")) {
+  if (!sessionObj || !isCheckoutPaymentPaid(sessionObj.payment_status)) {
     return { status: 200, body: { received: true, skipped: "unpaid" } };
   }
 

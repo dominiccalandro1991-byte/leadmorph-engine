@@ -44,3 +44,69 @@ export function verifyStripeWebhookSignature(
   }
   return false;
 }
+
+export function isCheckoutPaymentPaid(paymentStatus: unknown): boolean {
+  return paymentStatus === "paid";
+}
+
+export function resolveAllowedCheckoutOrigin(
+  candidateOrigin: string | null | undefined,
+  envVars: {
+    betterAuthUrl?: string;
+    appUrl?: string;
+    nodeEnv?: string;
+  } = {
+    betterAuthUrl: process.env.BETTER_AUTH_URL,
+    appUrl: process.env.APP_URL,
+    nodeEnv: process.env.NODE_ENV,
+  },
+): string | null {
+  const allowed = new Set<string>();
+  for (const raw of [envVars.betterAuthUrl, envVars.appUrl]) {
+    const trimmed = raw?.trim();
+    if (!trimmed) continue;
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+        allowed.add(parsed.origin);
+      }
+    } catch {
+      /* ignore malformed env url */
+    }
+  }
+
+  const isProd = envVars.nodeEnv === "production";
+  const checkLocalhost = (origin: string): boolean => {
+    if (isProd) return false;
+    try {
+      const parsed = new URL(origin);
+      return (
+        parsed.protocol === "http:" &&
+        (parsed.hostname === "localhost" ||
+          parsed.hostname === "127.0.0.1" ||
+          parsed.hostname === "[::1]")
+      );
+    } catch {
+      return false;
+    }
+  };
+
+  if (candidateOrigin) {
+    try {
+      const parsed = new URL(candidateOrigin);
+      if (
+        (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+        (allowed.has(parsed.origin) || checkLocalhost(parsed.origin))
+      ) {
+        return parsed.origin;
+      }
+    } catch {
+      return null;
+    }
+    return null;
+  }
+
+  const firstAllowed = [...allowed][0];
+  if (firstAllowed) return firstAllowed;
+  return null;
+}

@@ -50,9 +50,12 @@ export function parseCsv(text: string): { headers: string[]; rows: Record<string
   row.push(field.trim());
   if (row.some((cell) => cell.length > 0)) records.push(row);
 
-  const headers = (records[0] ?? []).map((h) => h.trim()).filter(Boolean);
+  const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+  const headers = (records[0] ?? [])
+    .map((h) => h.trim())
+    .filter((h) => Boolean(h) && !FORBIDDEN_KEYS.has(h));
   const rows = records.slice(1).map((cells) => {
-    const obj: Record<string, string> = {};
+    const obj = Object.create(null) as Record<string, string>;
     headers.forEach((h, idx) => {
       obj[h] = cells[idx] ?? "";
     });
@@ -61,10 +64,18 @@ export function parseCsv(text: string): { headers: string[]; rows: Record<string
   return { headers, rows };
 }
 
+export function neutralizeCsvCell(value: string): string {
+  if (/^[=+\-@\t\r]/.test(value)) {
+    return `'${value}`;
+  }
+  return value;
+}
+
 export function toCsv(headers: string[], rows: Array<Record<string, string>>): string {
   const esc = (v: string) => {
-    if (/[",\n]/.test(v)) return `"${v.replace(/"/g, '""')}"`;
-    return v;
+    const safe = neutralizeCsvCell(v);
+    if (/[",\n\r]/.test(safe)) return `"${safe.replace(/"/g, '""')}"`;
+    return safe;
   };
   const lines = [headers.map(esc).join(",")];
   for (const row of rows) {

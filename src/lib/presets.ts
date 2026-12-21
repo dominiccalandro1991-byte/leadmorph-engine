@@ -84,15 +84,19 @@ Chris Delgado,Account Executive,Quilt Agency,chris.delgado@quilt.agency,+1-310-5
 Intern Coordinator,,,no-contact-stub,,,,,Low-fit stub without contact details.
 `;
 
+const FORBIDDEN_JSON_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
 function flattenJsonRecord(obj: Record<string, unknown>): Record<string, string> {
-  const flat: Record<string, string> = {};
+  const flat = Object.create(null) as Record<string, string>;
   for (const [k, v] of Object.entries(obj)) {
+    if (FORBIDDEN_JSON_KEYS.has(k)) continue;
     if (v === null || v === undefined) {
       flat[k] = "";
     } else if (Array.isArray(v)) {
       flat[k] = v.map((item) => String(item ?? "")).filter(Boolean).join(", ");
     } else if (typeof v === "object") {
       for (const [nk, nv] of Object.entries(v as Record<string, unknown>)) {
+        if (FORBIDDEN_JSON_KEYS.has(nk)) continue;
         flat[`${k}_${nk}`] = nv == null ? "" : String(nv);
       }
     } else {

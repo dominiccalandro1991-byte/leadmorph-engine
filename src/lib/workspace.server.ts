@@ -2,6 +2,7 @@ import { dbSource, getSql, withTransaction } from "./db";
 import { buildCanonicalKey } from "./dedup-gate";
 import {
   CREDIT,
+  creditCost,
   type Channel,
   type IngestPreset,
   type LatticeRow,
@@ -293,9 +294,11 @@ export async function persistIngestBatch(
   const totalRows = payload.kept.length + payload.filtered.length;
   const duplicateRows = payload.filtered.filter((f) => f.kind === "duplicate").length;
   const lowFitRows = payload.filtered.filter((f) => f.kind === "low_fit").length;
+  // Ignore client-supplied creditsSavedEst; compute server-side from actual filtered rows.
+  const serverCreditsSaved = creditCost(payload.filtered.length, 2);
 
   return withTransaction(async (tx) => {
-    await tx`
+    const batchRows = await tx<{ id: string }>`
       insert into lead_batches (
         id, user_id, source_name, preset, total_rows, kept_rows, duplicate_rows,
         low_fit_rows, credits_saved_est, min_morph_score
@@ -303,7 +306,7 @@ export async function persistIngestBatch(
       values (
         ${payload.batchId}, ${userId}, ${payload.sourceName}, ${payload.preset},
         ${totalRows}, ${payload.kept.length}, ${duplicateRows}, ${lowFitRows},
-        ${payload.creditsSavedEst}, ${payload.minMorphScore}
+        ${serverCreditsSaved}, ${payload.minMorphScore}
       )
       on conflict (id) do update
         set kept_rows = excluded.kept_rows,
@@ -311,7 +314,13 @@ export async function persistIngestBatch(
             low_fit_rows = excluded.low_fit_rows,
             credits_saved_est = excluded.credits_saved_est,
             min_morph_score = excluded.min_morph_score
+        where lead_batches.user_id = excluded.user_id
+      returning id
     `;
+
+    if (batchRows.length === 0) {
+      throw new Error("FORBIDDEN_CONFLICT");
+    }
 
     const allRows: Array<{
       row: LatticeRow;
@@ -354,12 +363,12 @@ export async function persistIngestBatch(
 
     const updated = await tx<{ credits_saved_local: number }>`
       update credit_balances
-      set credits_saved_local = credits_saved_local + ${payload.creditsSavedEst},
+      set credits_saved_local = credits_saved_local + ${serverCreditsSaved},
           updated_at = now()
       where user_id = ${userId}
       returning credits_saved_local
     `;
-    return { creditsSavedLocal: updated[0]?.credits_saved_local ?? payload.creditsSavedEst };
+    return { creditsSavedLocal: updated[0]?.credits_saved_local ?? serverCreditsSaved };
   });
 }
 

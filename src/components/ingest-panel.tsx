@@ -8,6 +8,8 @@ import type { IngestPreset } from "@/lib/helix-lattice";
 import { useMorphStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
+const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
+
 export function IngestPanel() {
   const ingestInput = useMorphStore((s) => s.ingestInput);
   const loadSample = useMorphStore((s) => s.loadSample);
@@ -16,6 +18,7 @@ export function IngestPanel() {
   const preset = useMorphStore((s) => s.preset);
   const leadCount = useMorphStore((s) => s.leads.length);
   const error = useMorphStore((s) => s.error);
+  const setError = useMorphStore((s) => s.setError);
   const inputRef = useRef<HTMLInputElement>(null);
   const [drag, setDrag] = useState(false);
   const [pasteOpen, setPasteOpen] = useState(false);
@@ -24,10 +27,14 @@ export function IngestPanel() {
 
   const onFile = useCallback(
     async (file: File) => {
+      if (file.size > MAX_UPLOAD_BYTES) {
+        setError("Upload exceeds the 2 MB limit. Split the file into smaller batches.");
+        return;
+      }
       const text = await file.text();
       ingestInput(text, file.name);
     },
-    [ingestInput],
+    [ingestInput, setError],
   );
 
   return (
@@ -145,6 +152,10 @@ export function IngestPanel() {
                 variant="default"
                 disabled={!pasteText.trim()}
                 onClick={() => {
+                  if (new TextEncoder().encode(pasteText).byteLength > MAX_UPLOAD_BYTES) {
+                    setError("Pasted data exceeds the 2 MB limit. Split it into smaller batches.");
+                    return;
+                  }
                   const ext = pasteText.trim().startsWith("[") || pasteText.trim().startsWith("{") ? "json" : "csv";
                   ingestInput(pasteText, `pasted-${pastePreset}.${ext}`, pastePreset);
                   setPasteOpen(false);
